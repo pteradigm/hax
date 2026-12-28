@@ -10,6 +10,7 @@
 #include "loopback.h"
 #include "provider.h"
 #include "xalloc.h"
+#include "providers/gateway_error.h"
 #include "providers/stream_retry.h"
 #include "transport/http.h"
 
@@ -298,6 +299,43 @@ static void test_rejection_reports_server_error(void)
     EXPECT_STR_EQ(log.error_detail, "input too big");
 }
 
+static void test_routed_rejection(void)
+{
+    const char *responses[] = {
+        "HTTP/1.1 400 Bad Request\r\nX-Request-ID: req-1\r\nCF-Ray: fallback\r\nConnection: "
+        "close\r\n\r\n"
+        "{\"error\":{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{"
+        "\"provider_name\":\"Example\",\"provider_error_code\":\"context_length_exceeded\","
+        "\"raw\":\"{\\\"error\\\":{\\\"message\\\":\\\"Input (90 tokens) + output (12 tokens) "
+        "exceeds "
+        "the context window (100 tokens). Private text.\\\"}}\"}}}",
+    };
+    struct fake_stream fake = {0};
+    struct event_log log = {0};
+    run_scripted(responses, 1, &fake, &log);
+    EXPECT(log.n_error == 1);
+    EXPECT_STR_EQ(log.error_code, "context_length_exceeded");
+    EXPECT_STR_EQ(log.error_message, "HTTP 400: Example: context_length_exceeded (input 90 + "
+                                     "reserved output 12 exceeds 100 tokens) [request req-1]");
+    EXPECT_STR_EQ(log.error_detail, "Provider returned error");
+}
+
+static void test_routed_rejection_safety(void)
+{
+    struct gateway_error error;
+    EXPECT(gateway_error_parse(
+        "{\"error\":{\"message\":\"Provider returned "
+        "error\",\"metadata\":{\"raw\":{\"error\":{\"code\":\"context_length_exceeded\"}}}}}",
+        &error));
+    EXPECT_STR_EQ(error.code, "context_length_exceeded");
+    EXPECT(gateway_error_parse("{\"error\":{\"message\":\"Provider returned "
+                               "error\",\"metadata\":{\"provider_name\":\"bad\\nname\",\"raw\":"
+                               "\"prompt is too long\",\"provider_error_code\":\"bad code\"}}}",
+                               &error));
+    EXPECT(!error.code[0] && !error.provider[0] && !error.limit);
+    EXPECT(!gateway_error_parse("{}", &error));
+}
+
 static void test_retry_budget_exhausted(void)
 {
     const char *responses[] = {
@@ -459,6 +497,8 @@ int main(void)
     test_retry_then_success();
     test_non_retryable_error();
     test_rejection_reports_server_error();
+    test_routed_rejection();
+    test_routed_rejection_safety();
     test_retry_budget_exhausted();
     test_recover_redoes_attempt();
     test_midstream_death_retried();

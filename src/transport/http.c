@@ -37,6 +37,7 @@ struct sse_request_state {
     struct sse_parser parser;
     struct buf error_body;
     struct transfer_tick tick;
+    struct http_response *response;
     CURL *curl; /* borrowed; needed to classify body bytes by response status */
     long retry_after_ms;
 };
@@ -219,6 +220,37 @@ static size_t capture_sse_header(char *data, size_t size, size_t count, void *us
     struct sse_request_state *state = user;
     size_t len = size * count;
 
+    /* Only retain a short, single-token reference. Prefer the provider's ID to a CDN ray. */
+    static const char *const names[] = {"X-Request-ID:", "X-OpenRouter-Request-ID:", "CF-Ray:"};
+    if (len >= 5 && !memcmp(data, "HTTP/", 5))
+        state->response->request_id[0] = '\0';
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        size_t start = strlen(names[i]);
+        if (len <= start || strncasecmp(data, names[i], start) != 0)
+            continue;
+        char *id = state->response->request_id;
+        if (*id && i == 2)
+            break;
+        while (start < len && (data[start] == ' ' || data[start] == '\t'))
+            start++;
+        size_t end = len;
+        while (end > start && (data[end - 1] == '\r' || data[end - 1] == '\n'))
+            end--;
+        size_t n = end - start;
+        if (n && n < sizeof(state->response->request_id)) {
+            static const char allowed[] =
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.";
+            size_t j = 0;
+            while (j < n && data[start + j] && strchr(allowed, data[start + j]))
+                j++;
+            if (j == n) {
+                memcpy(id, data + start, n);
+                id[n] = '\0';
+            }
+        }
+        break;
+    }
+
     if (len >= sizeof(retry_after) - 1 &&
         strncasecmp(data, retry_after, sizeof(retry_after) - 1) == 0) {
         long delay_ms =
@@ -273,6 +305,7 @@ int http_sse_post(const char *url, const char *const *headers, const char *body,
 
     struct sse_request_state state = {
         .tick = {.callback = tick, .user = tick_user},
+        .response = response,
         .curl = curl,
     };
     struct traced_sse_callback traced = {.callback = callback, .user = user};

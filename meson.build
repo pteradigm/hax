@@ -138,6 +138,7 @@ sources = files(
     'src/providers/registry.c',
     'src/providers/responses_body.c',
     'src/providers/responses_events.c',
+    'src/providers/gateway_error.c',
     'src/providers/stream_retry.c',
     'src/providers/usage_fetch.c',
     'src/providers/usage_render.c',

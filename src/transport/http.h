@@ -11,6 +11,7 @@ struct http_response {
     char *error_body;    /* heap-owned; NULL on success or cancellation */
     long retry_after_ms; /* 0 when Retry-After is absent or invalid */
     int cancelled;
+    char request_id[97]; /* Bounded response correlation id, or empty. */
 };
 
 /* Called during transfer progress and after each received chunk. Returning non-zero aborts. */

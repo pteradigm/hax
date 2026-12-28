@@ -7,6 +7,7 @@
 #include "item.h"
 #include "provider.h"
 #include "xalloc.h"
+#include "providers/gateway_error.h"
 #include "transport/api_error.h"
 #include "transport/http.h"
 #include "transport/retry.h"
@@ -92,8 +93,16 @@ int stream_retry_run(const struct stream_retry *request, stream_cb callback, voi
                 request->error_message
                     ? request->error_message(request->ctx, response.status, response.error_body)
                     : NULL;
+            struct gateway_error gateway;
+            int routed = gateway_error_parse(response.error_body, &gateway);
             if (!message)
-                message = format_api_error(response.status, response.error_body);
+                message = routed ? gateway_error_format(response.status, &gateway)
+                                 : format_api_error(response.status, response.error_body);
+            if (response.status >= 400 && response.request_id[0]) {
+                char *with_id = xasprintf("%s [request %s]", message, response.request_id);
+                free(message);
+                message = with_id;
+            }
             /* A transport failure mid-stream can strand usage the parser captured; attach
              * it like the parsers' own terminal errors do. A non-2xx response never fed
              * the parser, so there is nothing to strand. */
@@ -105,7 +114,7 @@ int stream_retry_run(const struct stream_retry *request, stream_cb callback, voi
                 .kind = EV_ERROR,
                 .u.error = {.message = message,
                             .http_status = (int)response.status,
-                            .code = said.code,
+                            .code = gateway.code[0] ? gateway.code : said.code,
                             .detail = said.detail,
                             .usage = stranded_usage},
             };
