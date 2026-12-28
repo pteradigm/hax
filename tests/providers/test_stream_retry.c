@@ -325,7 +325,8 @@ static void test_routed_rejection_safety(void)
     struct gateway_error error;
     EXPECT(gateway_error_parse(
         "{\"error\":{\"message\":\"Provider returned "
-        "error\",\"metadata\":{\"raw\":{\"error\":{\"code\":\"context_length_exceeded\"}}}}}",
+        "error\",\"metadata\":{\"provider_error_code\":\"invalid_request_error\","
+        "\"raw\":{\"error\":{\"code\":\"context_length_exceeded\"}}}}}",
         &error));
     EXPECT_STR_EQ(error.code, "context_length_exceeded");
     EXPECT(gateway_error_parse("{\"error\":{\"message\":\"Provider returned "

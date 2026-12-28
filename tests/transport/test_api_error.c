@@ -55,6 +55,13 @@ static void test_json_no_recognized_field(void)
     free(message);
 }
 
+static void test_truncated_error_does_not_echo_metadata(void)
+{
+    char *message = format_api_error(400, "  {\"error\":{\"metadata\":{\"raw\":\"private");
+    EXPECT_STR_EQ(message, "HTTP 400: unreadable JSON error response");
+    free(message);
+}
+
 static void test_html_body_stripped(void)
 {
     const char *html =
@@ -494,6 +501,7 @@ int main(void)
     test_simple_string_error();
     test_top_level_message();
     test_json_no_recognized_field();
+    test_truncated_error_does_not_echo_metadata();
     test_html_body_stripped();
     test_html_with_style_and_script();
     test_sse_framed_json();

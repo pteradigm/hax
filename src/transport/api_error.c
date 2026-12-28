@@ -167,6 +167,13 @@ static char *format_status_message(long status, const char *message)
     return xstrdup(message && *message ? message : "request failed");
 }
 
+static int looks_like_json(const char *text)
+{
+    while (isspace((unsigned char)*text))
+        text++;
+    return *text == '{' || *text == '[';
+}
+
 char *format_api_error(long status, const char *body)
 {
     if (!body || !*body)
@@ -187,6 +194,10 @@ char *format_api_error(long status, const char *body)
             return formatted;
         }
         json_decref(root);
+    } else if (looks_like_json(content)) {
+        /* A truncated envelope can expose raw metadata or the original prompt. */
+        free(sse_data);
+        return format_status_message(status, "unreadable JSON error response");
     }
 
     char *flattened = strip_html_and_flatten(content);
@@ -226,13 +237,6 @@ static const char *extract_json_code(json_t *root)
     if (!code)
         code = json_string_value(json_object_get(root, "code"));
     return code;
-}
-
-static int looks_like_json(const char *text)
-{
-    while (isspace((unsigned char)*text))
-        text++;
-    return *text == '{' || *text == '[';
 }
 
 struct api_error_body api_error_parse_body(const char *body)

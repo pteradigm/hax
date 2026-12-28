@@ -62,8 +62,10 @@ int gateway_error_parse(const char *body, struct gateway_error *out)
                          : json_incref(raw);
     json_t *cause = json_object_get(nested, "error");
     const char *code = json_string_value(json_object_get(meta, "provider_error_code"));
-    if (!code)
-        code = json_string_value(json_object_get(cause, "code"));
+    const char *nested_code = json_string_value(json_object_get(cause, "code"));
+    if (nested_code && (!code || !strcmp(code, "400") || !strcmp(code, "invalid_argument") ||
+                        !strcmp(code, "invalid_request_error")))
+        code = nested_code;
     if (identifier(code, sizeof(out->code), 0))
         memcpy(out->code, code, strlen(code) + 1);
     const char *detail = json_string_value(json_object_get(cause, "message"));
