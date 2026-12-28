@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "model_meta.h"
 
+#include <jansson.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +21,7 @@ struct model_meta {
     char *probe_model;     /* owned; model the active probe targets, NULL for a listing alone */
     long probe_started_ms; /* monotonic; anchors the shared model_meta_wait_ms budget */
     struct model_info reported;
+    json_t *windows;              /* Context lengths from the latest model listing probe. */
     char **listed_ids;            /* owned, NULL-terminated; NULL until a listing is seen */
     unsigned long ids_generation; /* bumped by model_meta_store_ids */
 };
@@ -59,6 +62,8 @@ void model_meta_release(struct provider *provider)
     cancel_probe(meta);
     pthread_mutex_lock(&report_lock);
     clear_report_locked(meta);
+    json_decref(meta->windows);
+    meta->windows = NULL;
     string_array_free(meta->listed_ids);
     meta->listed_ids = NULL;
     pthread_mutex_unlock(&report_lock);
@@ -130,14 +135,19 @@ static void probe_worker(struct bg_job *job, void *arg)
         model_info_init(&report);
         report.id = task->model_id ? xstrdup(task->model_id) : NULL;
         char **listed_ids = NULL;
-        model_probe_parse(&task->request, body, task->model_id, &report, &listed_ids);
+        json_t *windows = json_object();
+        model_probe_parse_listing(&task->request, body, task->model_id, &report, &listed_ids,
+                                  windows);
 
         pthread_mutex_lock(&report_lock);
         /* A listing stored since this probe started is newer than its response. */
         if (listed_ids && task->ids_generation == task->target->ids_generation) {
             string_array_free(task->target->listed_ids);
             task->target->listed_ids = listed_ids;
+            json_decref(task->target->windows);
+            task->target->windows = windows;
         } else {
+            json_decref(windows);
             string_array_free(listed_ids);
         }
         /* A cancelled probe must not overwrite a newer selection after parsing. A retained
@@ -372,8 +382,13 @@ static int copy_report(const struct provider *provider, const char *model, struc
     int matches = provider->meta->reported.id && strcmp(provider->meta->reported.id, model) == 0;
     if (matches)
         model_info_copy(out, &provider->meta->reported);
+    if (out->context <= 0) {
+        json_int_t window = json_integer_value(json_object_get(provider->meta->windows, model));
+        if (window > 0 && window <= LONG_MAX)
+            out->context = (long)window;
+    }
     pthread_mutex_unlock(&report_lock);
-    return matches;
+    return matches || out->context > 0;
 }
 
 static void load_catalog_entry(const struct provider *provider, const char *model,
@@ -477,6 +492,16 @@ long model_meta_context(const struct provider *provider, const char *model)
     struct model_info info;
     resolve_model_info(provider, model, &info);
     return info.context;
+}
+
+long model_meta_routed_context(const struct provider *provider, const char *model,
+                               const char *served)
+{
+    long ceiling = model_meta_context(provider, model);
+    if (!provider || !model || !served || !strcmp(model, served))
+        return ceiling;
+    long window = model_meta_context(provider, served);
+    return window > 0 && (ceiling <= 0 || window < ceiling) ? window : ceiling;
 }
 
 long model_meta_max_output(const struct provider *provider, const char *model)

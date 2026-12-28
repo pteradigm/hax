@@ -2,11 +2,19 @@
 #ifndef HAX_MODEL_META_H
 #define HAX_MODEL_META_H
 
+#include <jansson.h>
+
 #include "effort.h"
 #include "transport/http.h"
 
 struct catalog_entry;
 struct model_info;
+struct model_probe;
+
+/* Internal probe variant that also indexes the advertised context lengths by model ID.
+ * The caller owns the optional, initially empty JSON object. */
+void model_probe_parse_listing(const struct model_probe *probe, const char *body, const char *model,
+                               struct model_info *out, char ***ids, json_t *windows);
 struct provider;
 
 /* Resolve metadata for a provider's selected model. Explicit catalog.models configuration takes
@@ -76,6 +84,10 @@ void model_meta_merge(const struct catalog_entry *configured, const struct model
 
 /* Context window in tokens, or 0 when unknown. The context_limit setting takes precedence. */
 long model_meta_context(const struct provider *provider, const char *model);
+
+/* A router may serve a smaller model. Respect a manual override and never raise the ceiling. */
+long model_meta_routed_context(const struct provider *provider, const char *model,
+                               const char *served);
 
 /* Maximum output tokens per response, or 0 when unknown. */
 long model_meta_max_output(const struct provider *provider, const char *model);

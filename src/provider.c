@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "item.h"
+#include "model_meta.h"
 #include "xalloc.h"
 #include "text/json_scan.h"
 
@@ -60,6 +61,12 @@ void model_info_free(struct model_info *models, size_t n_models)
 void model_probe_parse(const struct model_probe *probe, const char *body, const char *model,
                        struct model_info *out, char ***ids)
 {
+    model_probe_parse_listing(probe, body, model, out, ids, NULL);
+}
+
+void model_probe_parse_listing(const struct model_probe *probe, const char *body, const char *model,
+                               struct model_info *out, char ***ids, json_t *windows)
+{
     if (ids)
         *ids = NULL;
     if (probe->parse) {
@@ -87,6 +94,9 @@ void model_probe_parse(const struct model_probe *probe, const char *body, const 
             break;
         }
         const char *id = json_string_value(json_object_get(entry, id_member));
+        json_t *length = json_object_get(entry, "context_length");
+        if (windows && id && json_integer_value(length) > 0)
+            json_object_set(windows, id, length);
         if (id && model && probe->parse_entry && !found && strcmp(id, model) == 0) {
             probe->parse_entry(entry, out);
             found = 1;

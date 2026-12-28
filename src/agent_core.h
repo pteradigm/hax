@@ -178,6 +178,10 @@ long agent_session_last_context_tokens(const struct agent_session *session);
  * when there is no such record or it predates recorded limits. */
 long agent_session_last_context_limit(const struct agent_session *session);
 
+/* Current window estimate using the latest matching response's routed model if known. */
+long agent_session_context_limit(const struct agent_session *session,
+                                 const struct provider *provider);
+
 /* Count typed user prompts; synthetic compaction and continuation messages are excluded. */
 size_t agent_user_turn_count(const struct agent_session *session);
 

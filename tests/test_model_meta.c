@@ -602,6 +602,34 @@ static int listing_probe(struct provider *p, const char *model, struct model_pro
     return 0;
 }
 
+static void test_routed_context(void)
+{
+    struct provider p = make_provider("test", list_no_efforts);
+    struct loopback server = {0};
+    loopback_reply_ok(&server, 0,
+                      "{\"data\":[{\"id\":\"router\"},{\"id\":\"small\",\"context_length\":1048576}"
+                      ",{\"id\":\"big\",\"context_length\":3000000}]}");
+    listing_port = loopback_start(&server);
+    EXPECT(listing_port > 0);
+    p.probe_model = listing_probe;
+    model_meta_refresh(&p, "router");
+    model_meta_wait(&p, NULL, NULL);
+    struct model_info report;
+    model_info_init(&report);
+    report.id = "router";
+    report.context = 2000000;
+    model_meta_store(&p, &report);
+    EXPECT(model_meta_routed_context(&p, "router", "small") == 1048576);
+    EXPECT(model_meta_routed_context(&p, "router", "big") == 2000000);
+    EXPECT(model_meta_routed_context(&p, "router", NULL) == 2000000);
+    EXPECT(model_meta_routed_context(&p, "router", "unknown") == 2000000);
+    config_set_override("context_limit", "1500000");
+    EXPECT(model_meta_routed_context(&p, "router", "small") == 1500000);
+    config_set_override("context_limit", NULL);
+    model_meta_release(&p);
+    loopback_stop(&server);
+}
+
 /* Stored ids come back as copies, and a listing probe replaces them with every id it saw. */
 static void test_listed_ids(void)
 {
@@ -852,6 +880,7 @@ int main(void)
     test_incomplete_report_still_probes();
     test_provider_without_levels_stays_without_them();
     test_listed_ids();
+    test_routed_context();
     test_listing_probe_without_model();
     test_ids_only_probe_is_not_waited_for();
     test_same_model_refresh_keeps_ids_only_probe();

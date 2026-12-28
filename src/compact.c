@@ -116,7 +116,7 @@ int compact_due(const struct agent_session *session, struct provider *provider,
     if (tokens < 0)
         return 0;
     return compact_over_threshold(tokens + text_token_estimate(pending_prompt),
-                                  model_meta_context(provider, session->model),
+                                  agent_session_context_limit(session, provider),
                                   config_int("compact.threshold"));
 }
 
@@ -318,7 +318,7 @@ static char *summarize_text(const struct compact_params *params, struct agent_st
     long overhead = text_token_estimate(context.system_prompt) +
                     text_token_estimate(TEXT_REQUEST_HEAD) +
                     text_token_estimate(TEXT_REQUEST_TAIL) + text_token_estimate(prompt);
-    long context_limit = model_meta_context(params->provider, params->session->model);
+    long context_limit = agent_session_context_limit(params->session, params->provider);
     long base = context_limit > 0 ? context_limit - compact_reserve(context_limit) : 0;
     long last_rejected = LONG_MAX;
 
@@ -363,7 +363,13 @@ static char *summarize_text(const struct compact_params *params, struct agent_st
 static char *generate_summary(const struct compact_params *params, struct agent_stream *stream,
                               struct compact_result *result)
 {
-    if (params->reason == COMPACT_OVERFLOW)
+    /* A full-window summary would repeat the oversized routed request, with the same tools
+     * and output reservation. Start with the bounded text representation on that route. */
+    long window = agent_session_context_limit(params->session, params->provider);
+    if (params->reason == COMPACT_OVERFLOW ||
+        (window > 0 && window < model_meta_context(params->provider, params->session->model) &&
+         compact_over_threshold(agent_session_context_estimate(params->session), window,
+                                config_int("compact.threshold"))))
         return summarize_text(params, stream, result);
     struct summary_request request;
     summary_request_init(&request, params);
@@ -372,8 +378,7 @@ static char *generate_summary(const struct compact_params *params, struct agent_
     summary_request_destroy(&request);
     if (summary)
         return summary;
-    long context_limit = model_meta_context(params->provider, params->session->model);
-    if (kept_calling_tools || agent_stream_rejected_for_size(stream, context_limit))
+    if (kept_calling_tools || agent_stream_rejected_for_size(stream, window))
         return summarize_text(params, stream, result);
     return NULL;
 }

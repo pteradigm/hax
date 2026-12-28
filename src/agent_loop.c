@@ -313,7 +313,7 @@ static void loop_run_active(const struct agent_loop_params *params,
             loop_add_usage(params, &loop_turn, 1);
             loop_flush(params);
             int rejected_for_size = agent_stream_rejected_for_size(
-                &loop_turn, model_meta_context(params->provider, session->model));
+                &loop_turn, agent_session_context_limit(session, params->provider));
             char *error_message = loop_turn.error_message;
             loop_turn.error_message = NULL;
             agent_stream_destroy(&loop_turn);

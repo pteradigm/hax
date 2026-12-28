@@ -490,6 +490,20 @@ long agent_session_last_context_limit(const struct agent_session *session)
     return window.items[at].usage->context_limit;
 }
 
+long agent_session_context_limit(const struct agent_session *session,
+                                 const struct provider *provider)
+{
+    if (!session)
+        return model_meta_context(provider, NULL);
+    struct context window = agent_session_context(session);
+    size_t at;
+    if (last_context_tokens(&window, &at) >= 0 &&
+        provider_provenance_matches(&window.items[at], session->provider_id, session->model))
+        return model_meta_routed_context(provider, session->model,
+                                         window.items[at].usage->provenance.served_model);
+    return model_meta_context(provider, session->model);
+}
+
 int agent_user_turn_item_index(const struct agent_session *session, size_t turn_index,
                                size_t *item_index_out)
 {
@@ -603,6 +617,12 @@ void agent_session_add_turn_usage(struct agent_session *session, const struct pr
     if (!turn_usage)
         return;
     fill_provenance(&turn_usage->provenance, session, provider, response);
+    if (turn_usage->provenance.served_model) {
+        long limit = model_meta_routed_context(provider, session->model,
+                                               turn_usage->provenance.served_model);
+        if (limit > 0)
+            turn_usage->context_limit = limit;
+    }
     agent_session_append(
         session, (struct item){
                      .kind = ITEM_TURN_USAGE,

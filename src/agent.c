@@ -114,7 +114,7 @@ static void display_stats_line(struct render_ctx *render, const struct provider 
     struct agent_stats stats;
     agent_stats_collect(session, 0, 0, provider, &stats);
     if (context_limit <= 0)
-        context_limit = model_meta_context(provider, session->model);
+        context_limit = agent_session_context_limit(session, provider);
     char segments[AGENT_STATS_MAX_SEGMENTS][AGENT_STATS_SEGMENT_LEN];
     int segment_count =
         agent_format_stats_segments(segments, stats.context_tokens, context_limit, elapsed_ms,

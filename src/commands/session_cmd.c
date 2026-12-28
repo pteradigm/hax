@@ -9,7 +9,6 @@
 #include "agent_stats.h"
 #include "catalog.h"
 #include "config.h"
-#include "model_meta.h"
 #include "session.h"
 #include "terminal/ansi.h"
 #include "terminal/ui.h"
@@ -155,8 +154,7 @@ void session_command(struct agent_state *state)
     /* Context is the latest request's window use. Until a request reports usage — a fresh
      * session, or a compaction or history cut invalidated the snapshot — usage is unknown
      * rather than zero, but the resolved window is still worth showing. */
-    long window =
-        model_meta_context(state->provider, state->session ? state->session->model : NULL);
+    long window = agent_session_context_limit(state->session, state->provider);
     if (stats.context_tokens > 0) {
         format_context(row, sizeof(row), stats.context_tokens, window);
         print_session_row(&rows, "context", row);
