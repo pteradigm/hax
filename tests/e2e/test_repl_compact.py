@@ -132,7 +132,7 @@ TOOL_OUTPUT_ROWS = """
 
         ▌ count
 
-        [bash] seq 1 4000
+        {*} [bash] seq 1 4000
         ┌ 1
         │ 2
         │ 3
@@ -226,7 +226,7 @@ def test_rejection_without_progress_is_reported() -> None:
     term.expect_screen(
         TOOL_OUTPUT_ROWS
         + """
-        [bash] seq 1 4000
+        {*} [bash] seq 1 4000
         ┌ 1
         │ 2
         │ 3

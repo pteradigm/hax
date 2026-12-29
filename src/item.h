@@ -3,6 +3,7 @@
 #define HAX_ITEM_H
 
 #include <stddef.h>
+#include <time.h>
 
 /* Flat, provider-independent conversation records and the payloads they own. Adapters may group
  * adjacent records when their wire format requires compound assistant messages or tool-result
@@ -78,6 +79,8 @@ struct item {
     /* Copied from the source session by /fork: context this conversation reads but did not
      * pay for. */
     int inherited;
+    /* TOOL_CALL: wall-clock timestamp when assembled (0 when unrecorded/legacy). */
+    time_t timestamp;
 };
 
 /* Release all fields owned by `item`. The item must not be used afterward. NULL-safe. */

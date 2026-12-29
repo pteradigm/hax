@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "buf.h"
 #include "item.h"
@@ -163,6 +164,7 @@ static void finish_tool_call(struct turn *turn, const char *id)
                           .call_id = call->id,
                           .tool_name = call->name,
                           .tool_arguments_json = buf_steal(&call->arguments),
+                          .timestamp = time(NULL),
                       });
     call->id = NULL;
     call->name = NULL;

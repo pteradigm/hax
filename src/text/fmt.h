@@ -33,6 +33,9 @@ void format_context(char *out, size_t out_size, long context_tokens, long contex
 /* Format a positive Unix timestamp in local time ("YYYY-MM-DD HH:MM:SS"). Non-positive or
  * unconvertible values write an empty string and return 0. */
 int format_timestamp(char *out, size_t out_size, time_t timestamp);
+/* Format a positive Unix timestamp in local time-of-day ("HH:MM:SS"). Non-positive or
+ * unconvertible values write an empty string and return 0. */
+int format_time_of_day(char *out, size_t out_size, time_t timestamp);
 /* Format a positive Unix timestamp in UTC ("YYYY-MM-DDTHH:MM:SSZ"). Non-positive or
  * unconvertible values write an empty string and return 0. */
 int format_utc_timestamp(char *out, size_t out_size, time_t timestamp);

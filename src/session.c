@@ -238,6 +238,11 @@ json_t *item_to_json(const struct item *item)
         json_object_set_new(object, "usage", turn_usage_to_json(item->usage));
     if (item->inherited)
         json_object_set_new(object, "inherited", json_true());
+    if (item->kind == ITEM_TOOL_CALL) {
+        char timestamp[32];
+        if (format_utc_timestamp(timestamp, sizeof(timestamp), item->timestamp))
+            json_object_set_new(object, "timestamp", json_string(timestamp));
+    }
     if (item->n_images) {
         json_t *images = json_array();
         for (size_t i = 0; i < item->n_images; i++) {
@@ -282,6 +287,14 @@ int item_from_json(const json_t *object, struct item *out)
     if (kind == ITEM_TURN_USAGE)
         out->usage = turn_usage_from_json(json_object_get(object, "usage"));
     out->inherited = json_is_true(json_object_get(object, "inherited"));
+    if (kind == ITEM_TOOL_CALL) {
+        json_t *timestamp = json_object_get(object, "timestamp");
+        if (json_is_string(timestamp)) {
+            time_t parsed = 0;
+            if (parse_utc_timestamp(json_string_value(timestamp), &parsed))
+                out->timestamp = parsed;
+        }
+    }
 
     json_t *images = json_object_get(object, "images");
     size_t image_count = json_is_array(images) ? json_array_size(images) : 0;

@@ -176,7 +176,7 @@ def test_hard_killed_tool() -> None:
 
         Running a slow command.
 
-        [bash] exec sleep 30
+        {*} [bash] exec sleep 30
         › [interrupted]
 
         [interrupted]

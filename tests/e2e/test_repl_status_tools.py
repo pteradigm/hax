@@ -55,7 +55,7 @@ def test_stays_below_a_running_tools_output() -> None:
 
         ▌ go
 
-        [bash] seq 2; read -r a < fifo; seq 3 4; echo; read -r a < fifo
+        {*} [bash] seq 2; read -r a < fifo; seq 3 4; echo; read -r a < fifo
         ┌ 1
         ╵ 2
 
@@ -71,7 +71,7 @@ def test_stays_below_a_running_tools_output() -> None:
 
         ▌ go
 
-        [bash] seq 2; read -r a < fifo; seq 3 4; echo; read -r a < fifo
+        {*} [bash] seq 2; read -r a < fifo; seq 3 4; echo; read -r a < fifo
         ┌ 1
         │ 2
         │ 3
@@ -88,7 +88,7 @@ def test_stays_below_a_running_tools_output() -> None:
 
         ▌ go
 
-        [bash] seq 2; read -r a < fifo; seq 3 4; echo; read -r a < fifo
+        {*} [bash] seq 2; read -r a < fifo; seq 3 4; echo; read -r a < fifo
         ┌ 1
         │ 2
         │ 3

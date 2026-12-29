@@ -18,6 +18,7 @@
 #include "terminal/theme.h"
 #include "terminal/width.h"
 #include "text/display_safe.h"
+#include "text/fmt.h"
 #include "text/width.h"
 
 #define HEADER_EXTRA_MAX_CELLS 20
@@ -168,10 +169,18 @@ static void write_tool_header(struct disp *disp, const struct item *call)
     const char *name = tool_name(call);
     const struct tool *tool = agent_find_tool(name);
     int terminal_width = display_width();
-    int first_row_cells = row_budget(terminal_width - tool_tag_cells(name));
+    char stamp[16];
+    int has_stamp = format_time_of_day(stamp, sizeof(stamp), call->timestamp);
+    int prefix_cells = has_stamp ? (int)strlen(stamp) + 1 : 0;
+    int first_row_cells = row_budget(terminal_width - tool_tag_cells(name) - prefix_cells);
     struct header_text text = header_text_resolve(tool, call, 0, first_row_cells);
 
     disp_block_separator(disp);
+    if (has_stamp) {
+        disp_write_ansi(disp, ANSI_DIM);
+        disp_printf(disp, "%s ", stamp);
+        disp_write_ansi(disp, ANSI_RESET);
+    }
     disp_write_ansi(disp, theme_open(THEME_CHROME));
     disp_printf(disp, "[%s]", name);
     disp_write_ansi(disp, ANSI_RESET);

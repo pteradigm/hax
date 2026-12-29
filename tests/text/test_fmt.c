@@ -166,6 +166,12 @@ static void test_timestamp_formatting_and_parsing(void)
     EXPECT_STR_EQ(buf, "2026-12-28T22:13:20Z");
     EXPECT(format_timestamp(buf, sizeof(buf), sample) == 1);
     EXPECT_STR_EQ(buf, "2026-12-28 22:13:20");
+    EXPECT(format_time_of_day(buf, sizeof(buf), sample) == 1);
+    EXPECT_STR_EQ(buf, "22:13:20");
+    EXPECT(format_time_of_day(buf, sizeof(buf), 0) == 0);
+    EXPECT_STR_EQ(buf, "");
+    EXPECT(format_time_of_day(buf, 5, sample) == 0);
+    EXPECT_STR_EQ(buf, "");
 
     time_t parsed = 0;
     EXPECT(parse_utc_timestamp("2026-12-28T22:13:20Z", &parsed) == 1);

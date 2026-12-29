@@ -864,6 +864,31 @@ static void test_user_turn_records_sum_worked_time(void)
     session_loaded_free(&loaded);
     free(plain);
     free(path);
+
+    /* tool_call timestamps round-trip as UTC strings and are omitted when unset. */
+    struct item stamped = {.kind = ITEM_TOOL_CALL,
+                           .call_id = "c-ts",
+                           .tool_name = "bash",
+                           .tool_arguments_json = "{}",
+                           .timestamp = 1798496000};
+    json_t *encoded = item_to_json(&stamped);
+    EXPECT_STR_EQ(json_string_value(json_object_get(encoded, "timestamp")), "2026-12-28T22:13:20Z");
+    struct item decoded;
+    EXPECT(item_from_json(encoded, &decoded) == 0);
+    EXPECT(decoded.timestamp == 1798496000);
+    item_free(&decoded);
+    json_decref(encoded);
+
+    struct item unstamped = {.kind = ITEM_TOOL_CALL,
+                             .call_id = "c-old",
+                             .tool_name = "bash",
+                             .tool_arguments_json = "{}"};
+    encoded = item_to_json(&unstamped);
+    EXPECT(json_object_get(encoded, "timestamp") == NULL);
+    EXPECT(item_from_json(encoded, &decoded) == 0);
+    EXPECT(decoded.timestamp == 0);
+    item_free(&decoded);
+    json_decref(encoded);
 }
 
 static void test_fork_writes_prefix_as_inherited_without_touching_source(void)

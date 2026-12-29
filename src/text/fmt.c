@@ -161,6 +161,19 @@ int format_timestamp(char *out, size_t out_size, time_t timestamp)
     return format_tm_timestamp(out, out_size, &local, "%Y-%m-%d %H:%M:%S");
 }
 
+int format_time_of_day(char *out, size_t out_size, time_t timestamp)
+{
+    if (!out || out_size == 0)
+        return 0;
+    out[0] = '\0';
+    if (timestamp <= 0)
+        return 0;
+    struct tm local;
+    if (!localtime_r(&timestamp, &local))
+        return 0;
+    return format_tm_timestamp(out, out_size, &local, "%H:%M:%S");
+}
+
 int format_utc_timestamp(char *out, size_t out_size, time_t timestamp)
 {
     if (!out || out_size == 0)
