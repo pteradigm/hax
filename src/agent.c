@@ -937,6 +937,15 @@ static void repl_loop_task_note(const char *text, void *user)
     disp_flush(&render->disp);
 }
 
+static char *poll_idle_tasks_cb(void *user)
+{
+    (void)user;
+    char *notice = task_poll_idle_notices();
+    if (notice)
+        notify_status(NOTIFY_STATE_DONE);
+    return notice;
+}
+
 static char *slash_hint_cb(const char *buf, void *user)
 {
     (void)user;
@@ -1100,6 +1109,7 @@ int agent_run(struct provider **provider_io, const struct hax_opts *options)
     input_set_paste_hook(input, capture_paste, NULL);
     input_set_paste_filter(input, filter_paste, NULL);
     input_set_first_key_hook(input, acknowledge_status, NULL);
+    input_set_idle_hook(input, poll_idle_tasks_cb, &state);
     /* Raw mode clears IEXTEN, so Ctrl-O does not trigger BSD/macOS VDISCARD. */
     input_bind_modal_key(input, INPUT_KEY_CTRL('O'), show_history_cb, &state);
     input_bind_modal_key(input, INPUT_KEY_CTRL('T'), show_transcript_cb, &state);

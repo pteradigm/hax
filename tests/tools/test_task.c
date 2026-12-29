@@ -706,6 +706,42 @@ static void test_task_name_validation(void)
     free(out);
 }
 
+static void test_idle_notices_announce_once_without_consuming_model_note(void)
+{
+    task_registry_shutdown();
+    setenv("HAX_BASH_BACKGROUND_YIELD", "50ms", 1);
+    char *launched =
+        TOOL_BASH.run("{\"command\":\"sleep 0.25 && echo idle-done\",\"background\":true}", NULL);
+    EXPECT(strstr(launched, "detached as task t1") != NULL);
+    free(launched);
+
+    char *idle = NULL;
+    struct timespec pause = {.tv_nsec = 50000000L};
+    for (int i = 0; i < 40 && !idle; i++) {
+        nanosleep(&pause, NULL);
+        idle = task_poll_idle_notices();
+    }
+    EXPECT(idle != NULL);
+    if (idle) {
+        EXPECT(strstr(idle, "[task t1 finished (exit 0)") != NULL);
+        EXPECT(strstr(idle, "output pending]") != NULL);
+        free(idle);
+    }
+    /* A second idle poll does not repeat the same completion notice. */
+    EXPECT(task_poll_idle_notices() == NULL);
+
+    /* The authoritative model-facing note is still available for the next turn. */
+    char *model_note = task_collect_notes();
+    EXPECT(model_note != NULL);
+    if (model_note) {
+        EXPECT(strstr(model_note, "[task t1 finished (exit 0)") != NULL);
+        free(model_note);
+    }
+    EXPECT(task_collect_notes() == NULL);
+    unsetenv("HAX_BASH_BACKGROUND_YIELD");
+    task_registry_shutdown();
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], FD_PROBE_ARG) == 0)
@@ -734,6 +770,7 @@ int main(int argc, char **argv)
     test_no_tasks_disables_background_and_tools();
     test_named_task_round_trip();
     test_task_name_validation();
+    test_idle_notices_announce_once_without_consuming_model_note();
     task_registry_shutdown();
     free(self_path);
     T_REPORT();

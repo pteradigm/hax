@@ -38,6 +38,8 @@
 #define ESC_TIMEOUT_MS 50
 /* Longer than the gap between keystrokes in fluent typing, so a hint shows once typing stops. */
 #define HINT_DELAY_MS 300
+/* Cadence for checking background notices while idle at the prompt. */
+#define IDLE_POLL_MS 250
 
 static void terminal_size(int *columns, int *rows)
 {
@@ -1192,6 +1194,12 @@ void input_set_first_key_hook(struct input *in, void (*fn)(void *user), void *us
     in->first_key_user = user;
 }
 
+void input_set_idle_hook(struct input *in, char *(*fn)(void *user), void *user)
+{
+    in->idle_hook = fn;
+    in->idle_user = user;
+}
+
 void input_set_paste_hook(struct input *in, char *(*fn)(void *user), void *user)
 {
     in->paste_hook = fn;
@@ -1227,7 +1235,21 @@ void input_history_open_tty(struct input *in, const char *path, int persist)
         input_history_load(in, path);
 }
 
-/* Wait for the next key, painting a pending hint once typing pauses. */
+static void show_idle_notice(struct input *in, const char *notice)
+{
+    erase_edit_area(in);
+    disable_raw_mode(in);
+    fputs(ANSI_DIM, stdout);
+    fputs(notice, stdout);
+    fputs(ANSI_RESET "\n\n", stdout);
+    fflush(stdout);
+    enable_raw_mode(in);
+    live_region_forget(&in->region);
+    refresh_terminal_size(in);
+    paint(in);
+}
+
+/* Wait for the next key, painting a pending hint once typing pauses and polling idle notices. */
 static int read_key(struct input *in, unsigned char *key)
 {
     if (in->hint_state == INPUT_HINT_PENDING) {
@@ -1238,7 +1260,19 @@ static int read_key(struct input *in, unsigned char *key)
         refresh_terminal_size(in);
         paint(in);
     }
-    return read_byte_blocking(key);
+    if (!in->idle_hook)
+        return read_byte_blocking(key);
+    for (;;) {
+        int ready = read_byte_timeout(key, IDLE_POLL_MS);
+        if (ready != 0)
+            return ready;
+        char *notice = in->idle_hook(in->idle_user);
+        if (notice) {
+            if (*notice)
+                show_idle_notice(in, notice);
+            free(notice);
+        }
+    }
 }
 
 /* ---------------- public API ---------------- */

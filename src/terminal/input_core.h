@@ -95,6 +95,10 @@ struct input {
     void *first_key_user;
     int first_key_seen; /* this readline already ran first_key_hook */
 
+    /* Polled while waiting for a key; non-NULL return prints dim above the repainted prompt. */
+    char *(*idle_hook)(void *user);
+    void *idle_user;
+
     /* Returns a malloc'd replacement, or NULL to preserve the paste body. */
     char *(*paste_filter)(const char *text, void *user);
     void *paste_filter_user;

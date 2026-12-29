@@ -68,6 +68,7 @@ struct task {
      * output, releases the name and the spool, and drops the task from listings, but the
      * record stays so a later wait on the id still gets the final status. */
     int notified;
+    int idle_announced; /* already shown at the idle prompt; still pending model notification */
     int collected;
     size_t delivered_bytes;
 };
@@ -506,7 +507,7 @@ static int collect_new_output(struct task *t, struct buf *body, struct buf *mark
 /* One announce-only line: "[task t2 finished (exit 0) after 3m; 2.1K output pending]". A
  * finished task with nothing left to deliver is collected by the note itself, which says so
  * in the same words at every occurrence so the model learns one signal that no wait is owed. */
-static void append_status_note(struct buf *out, struct task *t)
+static void format_status_note(struct buf *out, struct task *t, int consume)
 {
     struct task_shared_snapshot snap;
     task_snapshot(t, &snap);
@@ -530,10 +531,18 @@ static void append_status_note(struct buf *out, struct task *t)
     buf_append_str(out, clause);
 
     if (t->done) {
-        t->notified = 1;
-        if (pending == 0)
-            task_release(t);
+        t->idle_announced = 1;
+        if (consume) {
+            t->notified = 1;
+            if (pending == 0)
+                task_release(t);
+        }
     }
+}
+
+static void append_status_note(struct buf *out, struct task *t)
+{
+    format_status_note(out, t, 1);
 }
 
 char *task_report_output(const char *id, char **marker_out)
@@ -827,6 +836,23 @@ char *task_collect_notes(void)
         if (out.len > 0)
             buf_append_str(&out, "\n");
         append_status_note(&out, t);
+    }
+    if (out.len == 0)
+        return NULL;
+    return buf_steal(&out);
+}
+
+char *task_poll_idle_notices(void)
+{
+    task_poll_all();
+    struct buf out;
+    buf_init(&out);
+    for (struct task *t = tasks; t; t = t->next) {
+        if (t->notified || t->idle_announced || !t->done)
+            continue;
+        if (out.len > 0)
+            buf_append_str(&out, "\n");
+        format_status_note(&out, t, 0);
     }
     if (out.len == 0)
         return NULL;

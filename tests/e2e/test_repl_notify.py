@@ -112,4 +112,30 @@ def test_stop_hands_back_the_terminal() -> None:
     harness.expect(on < output.find(WORKING) < output.index(DONE), "both return on resume")
 
 
+def test_idle_prompt_announces_finished_background_task_preserving_draft() -> None:
+    term = harness.Terminal(
+        """
+        tool bash {"command":"sleep 0.6 && echo woke-up","background":true}
+        end-turn
+        text Started in background.
+        end-turn
+        text Collected.
+        end-turn
+        """,
+        extra_env={"HAX_BASH_BACKGROUND_YIELD": "50ms"},
+    )
+    term.wait_for("❯")
+    term.type("launch")
+    term.send("Enter")
+    term.wait_for("Started in background.")
+    term.wait_for("❯")
+    # Type a draft while the background task is still running; do not press Enter.
+    term.type("draft text")
+    term.wait_for("[task t1 finished (exit 0)")
+    screen = term.screen()
+    harness.expect("❯ draft text" in screen, "idle task notice preserves the user's draft", screen)
+    term.send("Enter")
+    term.wait_for("Collected.")
+
+
 harness.main(globals())

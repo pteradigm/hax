@@ -63,6 +63,11 @@ size_t task_stop(const char *const *ids, size_t n_ids);
  * none. */
 char *task_collect_notes(void);
 
+/* One announce-only line per newly finished task for an idle terminal prompt, without marking the
+ * task notified to the model so the next turn still delivers the authoritative task_note. Returns
+ * NULL when no unannounced finished task exists. */
+char *task_poll_idle_notices(void);
+
 /* One allocated line per uncollected task: the final status (noting undelivered output as
  * discarded) for finished tasks, and a killed-at-exit line for those task_registry_shutdown is
  * about to kill. NULL when everything was collected. Appended to the conversation before
