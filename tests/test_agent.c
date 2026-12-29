@@ -279,13 +279,14 @@ static void test_new_conversation_resets_everything(void)
     agent_session_add_user(&f.session, "hello");
     agent_session_add_user(&f.session, "again");
     agent_session_retire(&f.session, 2);
-    agent_session_add_worked(&f.session, 1500);
+    agent_session_add_worked(&f.session, 1500, 1798496000);
 
     char *out = t_capture_stdout(do_new_conversation, &f);
     EXPECT(f.session.n_items == 0);
     EXPECT(f.session.n_retired == 0);
     EXPECT(f.session.worked_ms == 0);
     EXPECT(f.session.last_user_turn_ms == -1);
+    EXPECT(f.session.last_user_turn_at == 0);
     /* The fresh start is announced with the same banner as startup. */
     EXPECT(strstr(out, "prov-x · model-a") != NULL);
     EXPECT(strstr(out, "ctrl-d quit") != NULL);
@@ -350,7 +351,7 @@ static void test_undo_reverts_history_and_file(void)
     add_turn(&f.session, "first", "r1");
     add_turn(&f.session, "second", "r2");
     add_turn(&f.session, "third", "r3");
-    agent_session_add_worked(&f.session, 900);
+    agent_session_add_worked(&f.session, 900, 1798496000);
 
     f.state.session_log = session_log_open("prov-x", "model-a", NULL, NULL, NULL);
     EXPECT(f.state.session_log != NULL);
@@ -372,6 +373,7 @@ static void test_undo_reverts_history_and_file(void)
     /* The undone user turns stay on the books, but the last completed turn is gone. */
     EXPECT(count_users(f.session.retired, f.session.n_retired) == 2);
     EXPECT(f.session.last_user_turn_ms == -1);
+    EXPECT(f.session.last_user_turn_at == 0);
 
     /* The undo reached disk as a record: reloading shows only user turn 0 live, with the undone
      * turns retired rather than lost. */

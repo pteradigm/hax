@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "agent_core.h"
@@ -104,12 +105,12 @@ int agent_wait_model_meta(struct agent_state *state, struct provider *provider)
     return 0;
 }
 
-/* Show one summary per user turn: its duration, the latest context snapshot, and cumulative
- * session spend. Wrap only at segment boundaries to keep values intact. A positive
+/* Show one summary per user turn: its completion time, duration, latest context snapshot, and
+ * cumulative session spend. Wrap only at segment boundaries to keep values intact. A positive
  * `context_limit` replaces the live model's. */
 static void display_stats_line(struct render_ctx *render, const struct provider *provider,
                                const struct agent_session *session, long elapsed_ms,
-                               long context_limit)
+                               time_t completed_at, long context_limit)
 {
     struct agent_stats stats;
     agent_stats_collect(session, 0, 0, provider, &stats);
@@ -118,7 +119,7 @@ static void display_stats_line(struct render_ctx *render, const struct provider 
     char segments[AGENT_STATS_MAX_SEGMENTS][AGENT_STATS_SEGMENT_LEN];
     int segment_count =
         agent_format_stats_segments(segments, stats.context_tokens, context_limit, elapsed_ms,
-                                    stats.total.spend, stats.total.spend_estimated);
+                                    stats.total.spend, stats.total.spend_estimated, completed_at);
     if (segment_count == 0)
         return;
 
@@ -554,7 +555,7 @@ static void replay_user_turn(struct render_ctx *render, const struct agent_sessi
      * so it may read the catalog's limit rather than the provider's. */
     if (provider)
         display_stats_line(render, provider, session, session->last_user_turn_ms,
-                           agent_session_last_context_limit(session));
+                           session->last_user_turn_at, agent_session_last_context_limit(session));
 }
 
 void agent_resume_session(struct agent_state *state, const char *path)
@@ -711,6 +712,7 @@ void agent_fork(struct agent_state *state, size_t turn_index)
     session->n_retired = 0;
     session->worked_ms = 0;
     session->last_user_turn_ms = -1;
+    session->last_user_turn_at = 0;
     reshape_after_cut(state, cut_index, turn_index, "forked", 0);
 }
 
@@ -1276,11 +1278,12 @@ int agent_run(struct provider **provider_io, const struct hax_opts *options)
         /* Time worked counts errored/interrupted turns too — the wall time
          * was spent either way, and /session's total should reflect it. */
         long user_turn_ms = monotonic_ms() - user_turn_start_ms;
-        agent_session_add_worked(&session, user_turn_ms);
-        session_log_user_turn(state.session_log, user_turn_ms);
+        time_t completed_at = time(NULL);
+        agent_session_add_worked(&session, user_turn_ms, completed_at);
+        session_log_user_turn(state.session_log, user_turn_ms, completed_at);
 
         if (!user_turn_errored)
-            display_stats_line(&render, current_provider, &session, user_turn_ms, 0);
+            display_stats_line(&render, current_provider, &session, user_turn_ms, completed_at, 0);
 
         notify_user_turn_end(&loop_result, &session, user_turn_from);
         /* Only now: the watcher records the focus changes notify_user_turn_end() decides on. */

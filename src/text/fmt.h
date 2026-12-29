@@ -4,6 +4,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
 /* Parse a complete base-10 integer into out. Returns 1 on success and 0 otherwise. */
 int parse_int(const char *str, int *out);
@@ -28,5 +29,15 @@ void format_tokens(char *out, size_t out_size, long tokens);
 /* Include the usage percentage when context_limit is positive; negative context_tokens means
  * unknown usage ("? / 256k", no percentage). */
 void format_context(char *out, size_t out_size, long context_tokens, long context_limit);
+
+/* Format a positive Unix timestamp in local time ("YYYY-MM-DD HH:MM:SS"). Non-positive or
+ * unconvertible values write an empty string and return 0. */
+int format_timestamp(char *out, size_t out_size, time_t timestamp);
+/* Format a positive Unix timestamp in UTC ("YYYY-MM-DDTHH:MM:SSZ"). Non-positive or
+ * unconvertible values write an empty string and return 0. */
+int format_utc_timestamp(char *out, size_t out_size, time_t timestamp);
+/* Parse a UTC "YYYY-MM-DDTHH:MM:SSZ" timestamp into out (strictly positive Unix seconds).
+ * Returns 1 on success and 0 otherwise, leaving out unchanged on failure. */
+int parse_utc_timestamp(const char *str, time_t *out);
 
 #endif /* HAX_TEXT_FMT_H */

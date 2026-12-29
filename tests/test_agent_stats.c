@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/stat.h>
 
 #include "agent_core.h"
@@ -82,8 +83,8 @@ static void test_counts_user_turns_tools_and_requests(void)
     add_prompt(&session, "two");
     add_tool_call(&session, "bash");
     add_usage_record(&session, "prov", "m", tokens(2000, 200, 0.02), 0.02, 0);
-    agent_session_add_worked(&session, 4000);
-    agent_session_add_worked(&session, 6000);
+    agent_session_add_worked(&session, 4000, 1798495000);
+    agent_session_add_worked(&session, 6000, 1798496000);
 
     struct agent_stats stats;
     agent_stats_collect(&session, 0, 0, NULL, &stats);
@@ -244,27 +245,47 @@ static void test_inherited_items_are_context_not_bill(void)
 
 static void test_format_stats_segments(void)
 {
+    const char *previous_tz = getenv("TZ");
+    char *saved_tz = previous_tz ? strdup(previous_tz) : NULL;
+    setenv("TZ", "UTC", 1);
+    tzset();
+
     char segments[AGENT_STATS_MAX_SEGMENTS][AGENT_STATS_SEGMENT_LEN];
 
-    int count = agent_format_stats_segments(segments, 9113, 262144, 42000, 0.042, 0);
+    int count = agent_format_stats_segments(segments, 9113, 262144, 42000, 0.042, 0, 1798496000);
+    EXPECT(count == 4);
+    EXPECT_STR_EQ(segments[0], "2026-12-28 22:13:20");
+    EXPECT_STR_EQ(segments[1], "42s");
+    EXPECT_STR_EQ(segments[2], "9.1k / 262k (3%)");
+    EXPECT_STR_EQ(segments[3], "$0.042");
+
+    count = agent_format_stats_segments(segments, 9113, 262144, 42000, 0.042, 0, 0);
     EXPECT(count == 3);
     EXPECT_STR_EQ(segments[0], "42s");
     EXPECT_STR_EQ(segments[1], "9.1k / 262k (3%)");
     EXPECT_STR_EQ(segments[2], "$0.042");
 
-    count = agent_format_stats_segments(segments, 9113, 0, 42000, 0.042, 0);
+    count = agent_format_stats_segments(segments, 9113, 0, 42000, 0.042, 0, 0);
     EXPECT(count == 3);
     EXPECT_STR_EQ(segments[1], "context 9.1k");
 
-    count = agent_format_stats_segments(segments, -1, 0, -1, 0.042, 1);
+    count = agent_format_stats_segments(segments, -1, 0, -1, 0.042, 1, 0);
     EXPECT(count == 1);
     EXPECT_STR_EQ(segments[0], "~$0.042");
 
-    count = agent_format_stats_segments(segments, -1, 0, 42000, 0, 0);
+    count = agent_format_stats_segments(segments, -1, 0, 42000, 0, 0, 0);
     EXPECT(count == 1);
     EXPECT_STR_EQ(segments[0], "42s");
 
-    EXPECT(agent_format_stats_segments(segments, -1, 0, -1, 0, 0) == 0);
+    EXPECT(agent_format_stats_segments(segments, -1, 0, -1, 0, 0, 0) == 0);
+
+    if (saved_tz) {
+        setenv("TZ", saved_tz, 1);
+        free(saved_tz);
+    } else {
+        unsetenv("TZ");
+    }
+    tzset();
 }
 
 int main(void)

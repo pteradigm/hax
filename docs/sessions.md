@@ -60,7 +60,7 @@ skipped lines do not shift it.
 ### User turn (`"type": "user_turn"`)
 
 Written when a user turn finishes: `elapsed_ms` is its wall-clock duration, tool execution
-included.
+included, and `timestamp` is its UTC completion time (`YYYY-MM-DDTHH:MM:SSZ`) when recorded.
 
 ### Items (`"kind": ...`)
 

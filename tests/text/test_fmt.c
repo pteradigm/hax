@@ -2,7 +2,9 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "harness.h"
 #include "text/fmt.h"
@@ -150,6 +152,57 @@ static void test_format_usage_extremes(void)
     EXPECT(strstr(formatted, "(999%)") != NULL);
 }
 
+static void test_timestamp_formatting_and_parsing(void)
+{
+    const char *previous_tz = getenv("TZ");
+    char *saved_tz = previous_tz ? strdup(previous_tz) : NULL;
+    setenv("TZ", "UTC", 1);
+    tzset();
+
+    char buf[32];
+    /* 2026-12-28T22:13:20Z */
+    time_t sample = 1798496000;
+    EXPECT(format_utc_timestamp(buf, sizeof(buf), sample) == 1);
+    EXPECT_STR_EQ(buf, "2026-12-28T22:13:20Z");
+    EXPECT(format_timestamp(buf, sizeof(buf), sample) == 1);
+    EXPECT_STR_EQ(buf, "2026-12-28 22:13:20");
+
+    time_t parsed = 0;
+    EXPECT(parse_utc_timestamp("2026-12-28T22:13:20Z", &parsed) == 1);
+    EXPECT(parsed == sample);
+
+    /* Leap-year and leap-century round-trip against gmtime_r. */
+    EXPECT(parse_utc_timestamp("2000-02-29T12:34:56Z", &parsed) == 1);
+    EXPECT(format_utc_timestamp(buf, sizeof(buf), parsed) == 1);
+    EXPECT_STR_EQ(buf, "2000-02-29T12:34:56Z");
+
+    /* Non-positive values and undersized buffers fail cleanly. */
+    EXPECT(format_timestamp(buf, sizeof(buf), 0) == 0);
+    EXPECT_STR_EQ(buf, "");
+    EXPECT(format_utc_timestamp(buf, sizeof(buf), -10) == 0);
+    EXPECT_STR_EQ(buf, "");
+    EXPECT(format_timestamp(buf, 10, sample) == 0);
+    EXPECT_STR_EQ(buf, "");
+
+    /* Reject malformed dates, non-leap Feb 29, epoch zero, and trailing text. */
+    parsed = 99;
+    EXPECT(parse_utc_timestamp(NULL, &parsed) == 0);
+    EXPECT(parse_utc_timestamp("1970-01-01T00:00:00Z", &parsed) == 0);
+    EXPECT(parse_utc_timestamp("2026-02-29T00:00:00Z", &parsed) == 0);
+    EXPECT(parse_utc_timestamp("2100-02-29T00:00:00Z", &parsed) == 0);
+    EXPECT(parse_utc_timestamp("2026-12-28 22:13:20Z", &parsed) == 0);
+    EXPECT(parse_utc_timestamp("2026-12-28T22:13:20Zextra", &parsed) == 0);
+    EXPECT(parsed == 99);
+
+    if (saved_tz) {
+        setenv("TZ", saved_tz, 1);
+        free(saved_tz);
+    } else {
+        unsetenv("TZ");
+    }
+    tzset();
+}
+
 int main(void)
 {
     test_parse_int();
@@ -161,6 +214,7 @@ int main(void)
     test_format_tokens_ranges();
     test_format_context_with_and_without_limit();
     test_format_usage_extremes();
+    test_timestamp_formatting_and_parsing();
 
     T_REPORT();
 }

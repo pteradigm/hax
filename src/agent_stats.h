@@ -3,6 +3,7 @@
 #define HAX_AGENT_STATS_H
 
 #include <stddef.h>
+#include <time.h>
 
 #include "catalog.h"
 
@@ -56,15 +57,15 @@ struct agent_stats {
     struct agent_stats_totals inherited;
 };
 
-#define AGENT_STATS_MAX_SEGMENTS 3
+#define AGENT_STATS_MAX_SEGMENTS 4
 #define AGENT_STATS_SEGMENT_LEN  64
 
-/* Format the user turn's duration, context use, and session spend in display order for the stats
- * line. Negative token/time values and nonpositive spend are omitted. Returns the number of
- * populated segments. */
+/* Format the turn's completion timestamp, duration, context use, and session spend in display
+ * order for the stats line. Non-positive timestamps, negative token/time values, and nonpositive
+ * spend are omitted. Returns the number of populated segments. */
 int agent_format_stats_segments(char segments[][AGENT_STATS_SEGMENT_LEN], long context_tokens,
                                 long context_limit, long elapsed_ms, double session_spend,
-                                int spend_estimated);
+                                int spend_estimated, time_t completed_at);
 
 /* Derive the accounting of a session from its items: the live conversation from `from_item` on
  * and the retired items from `from_retired` on, so a run scoped to what it appended passes the

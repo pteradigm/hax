@@ -58,7 +58,7 @@ static void test_session_prints_totals(void)
     add_tool_call(&s, "bash");
     add_tool_call(&s, "read");
     add_priced_user_turn(&s, "prov", "m", 3530, 212, 1024, 512, 0.022, 0);
-    agent_session_add_worked(&s, 68000);
+    agent_session_add_worked(&s, 68000, 0);
     struct agent_state state = {.session = &s};
     char *out = t_capture_stdout(print_report, &state);
     EXPECT(strstr(out, "not recorded") != NULL);

@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "agent_env.h"
 #include "agent_stream.h"
@@ -223,6 +224,7 @@ void agent_session_init(struct agent_session *session, struct provider *provider
 {
     memset(session, 0, sizeof(*session));
     session->last_user_turn_ms = -1;
+    session->last_user_turn_at = 0;
 
     session->model = selected_model(provider);
     session->model_label = resolve_model_label(provider, session->model);
@@ -318,6 +320,7 @@ void agent_session_reset(struct agent_session *session)
     session->n_retired = 0;
     session->worked_ms = 0;
     session->last_user_turn_ms = -1;
+    session->last_user_turn_at = 0;
     session->compact_failures = 0;
 }
 
@@ -337,6 +340,7 @@ void agent_session_retire(struct agent_session *session, size_t from)
     session->n_items = from;
     /* The newest completed turn is gone; its duration must not describe the kept tail. */
     session->last_user_turn_ms = -1;
+    session->last_user_turn_at = 0;
 }
 
 void agent_session_adopt(struct agent_session *session, struct session_loaded *loaded)
@@ -352,18 +356,20 @@ void agent_session_adopt(struct agent_session *session, struct session_loaded *l
     session->cap_retired = loaded->n_retired;
     session->worked_ms = loaded->worked_ms;
     session->last_user_turn_ms = loaded->last_user_turn_ms;
+    session->last_user_turn_at = loaded->last_user_turn_at;
     loaded->items = NULL;
     loaded->n_items = 0;
     loaded->retired = NULL;
     loaded->n_retired = 0;
 }
 
-void agent_session_add_worked(struct agent_session *session, long elapsed_ms)
+void agent_session_add_worked(struct agent_session *session, long elapsed_ms, time_t completed_at)
 {
     if (elapsed_ms < 0)
         return;
     session->worked_ms += elapsed_ms;
     session->last_user_turn_ms = elapsed_ms;
+    session->last_user_turn_at = completed_at > 0 ? completed_at : 0;
 }
 
 struct context agent_session_context(const struct agent_session *session)

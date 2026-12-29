@@ -3,6 +3,7 @@
 #define HAX_AGENT_CORE_H
 
 #include <stddef.h>
+#include <time.h>
 
 #include "agent_stream.h"
 #include "provider.h"
@@ -73,7 +74,8 @@ struct agent_session {
     size_t cap_retired;
     /* Wall time of completed user turns, as the session file records it. */
     long worked_ms;
-    long last_user_turn_ms; /* -1 until a user turn completes */
+    long last_user_turn_ms;   /* -1 until a user turn completes */
+    time_t last_user_turn_at; /* completion time of last_user_turn_ms; 0 when unrecorded */
     /* Automatic compactions that failed since one last succeeded, however many turns apart.
      * Reconfiguration, a settings change, a reset, or a history cut also clears it, since each
      * can change whether a summary fits. Not persisted. */
@@ -109,8 +111,8 @@ struct session_loaded;
  * ownership of its arrays and leaving its metadata for the caller. */
 void agent_session_adopt(struct agent_session *session, struct session_loaded *loaded);
 
-/* Record a completed user turn's wall time. */
-void agent_session_add_worked(struct agent_session *session, long elapsed_ms);
+/* Record a completed user turn's duration and optional completion timestamp. */
+void agent_session_add_worked(struct agent_session *session, long elapsed_ms, time_t completed_at);
 
 /* Return a borrowed provider context, valid until the next session mutation. Items before the
  * newest compaction seed are excluded: compaction summarizes a prefix rather than discarding it,

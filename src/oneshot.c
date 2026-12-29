@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "agent_core.h"
@@ -375,12 +376,12 @@ static int handle_loop_result(const struct oneshot_state *state,
 }
 
 static void print_stats_line(const struct oneshot_state *state, double spend, int spend_approx,
-                             int tty)
+                             time_t completed_at, int tty)
 {
     char segments[AGENT_STATS_MAX_SEGMENTS][AGENT_STATS_SEGMENT_LEN];
     int segment_count = agent_format_stats_segments(
         segments, state->context_tokens, model_meta_context(state->provider, state->session.model),
-        monotonic_ms() - state->started_ms, spend, spend_approx);
+        monotonic_ms() - state->started_ms, spend, spend_approx, completed_at);
 
     fputs(tty ? ANSI_DIM : "", stderr);
     for (int i = 0; i < segment_count; i++)
@@ -388,7 +389,8 @@ static void print_stats_line(const struct oneshot_state *state, double spend, in
     fprintf(stderr, "%s\n", tty ? ANSI_RESET : "");
 }
 
-static void print_exit_notes(struct oneshot_state *state, double spend, int spend_approx)
+static void print_exit_notes(struct oneshot_state *state, double spend, int spend_approx,
+                             time_t completed_at)
 {
     const char *resume_hint = session_log_resume_hint(state->session_log);
     int have_stats = state->context_tokens >= 0 || spend > 0;
@@ -400,7 +402,7 @@ static void print_exit_notes(struct oneshot_state *state, double spend, int spen
     int tty = isatty(fileno(stderr));
     fputc('\n', stderr);
     if (have_stats)
-        print_stats_line(state, spend, spend_approx, tty);
+        print_stats_line(state, spend, spend_approx, completed_at, tty);
     if (resume_hint)
         fprintf(stderr, "%sresume with: hax --resume=%s%s\n", tty ? ANSI_DIM : "", resume_hint,
                 tty ? ANSI_RESET : "");
@@ -605,10 +607,11 @@ static int finish_run(struct oneshot_state *state, const struct agent_loop_resul
         result = ONESHOT_EXIT_INTERRUPTED;
 
     agent_finalize_tasks(&state->session, state->transcript, state->session_log);
+    time_t completed_at = time(NULL);
     /* A run stopped before its first request has no turn to time, and a record would replace the
      * previous turn's duration. */
     if (loop_result->turns > 0)
-        session_log_user_turn(state->session_log, monotonic_ms() - state->started_ms);
+        session_log_user_turn(state->session_log, monotonic_ms() - state->started_ms, completed_at);
 
     /* A short run may finish before the initial catalog fetch can price its usage. */
     struct agent_stats stats;
@@ -632,7 +635,7 @@ static int finish_run(struct oneshot_state *state, const struct agent_loop_resul
             result = 1;
         }
     } else {
-        print_exit_notes(state, spend, spend_approx);
+        print_exit_notes(state, spend, spend_approx, completed_at);
     }
     return result;
 }

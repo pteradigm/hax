@@ -817,28 +817,42 @@ static void test_user_turn_records_sum_worked_time(void)
     EXPECT(log != NULL);
     char *path = xstrdup(session_log_path(log));
     /* Nothing recorded before the header exists. */
-    session_log_user_turn(log, 500);
+    session_log_user_turn(log, 500, 1798495000);
     session_log_append(log, UNDO_CONVERSATION, 3);
-    session_log_user_turn(log, 1200);
+    session_log_user_turn(log, 1200, 1798495500);
     session_log_append(log, UNDO_CONVERSATION, 6);
-    session_log_user_turn(log, 800);
+    session_log_user_turn(log, 800, 1798496000);
     session_log_close(log);
 
     struct session_loaded loaded;
     EXPECT(session_load_all(path, &loaded) == 0);
     EXPECT(loaded.worked_ms == 2000);
     EXPECT(loaded.last_user_turn_ms == 800);
+    EXPECT(loaded.last_user_turn_at == 1798496000);
+    session_loaded_free(&loaded);
+
+    /* A subsequent untimestamped user_turn replaces the previous turn's timestamp with 0. */
+    log = session_log_resume(path, "pa", "ma", NULL, NULL, 6);
+    EXPECT(log != NULL);
+    session_log_user_turn(log, 100, 0);
+    session_log_close(log);
+    EXPECT(session_load_all(path, &loaded) == 0);
+    EXPECT(loaded.worked_ms == 2100);
+    EXPECT(loaded.last_user_turn_ms == 100);
+    EXPECT(loaded.last_user_turn_at == 0);
     session_loaded_free(&loaded);
 
     /* Undoing the newest turn keeps its time on the books but no longer offers it as the last
-     * turn's duration, which would describe the wrong prompt on resume. */
+     * turn's duration or timestamp, which would describe the wrong prompt on resume. */
     log = session_log_resume(path, "pa", "ma", NULL, NULL, 6);
     EXPECT(log != NULL);
+    session_log_user_turn(log, 50, 1798496050);
     EXPECT(session_log_undo(log, 1, 3) == 0);
     session_log_close(log);
     EXPECT(session_load_all(path, &loaded) == 0);
-    EXPECT(loaded.worked_ms == 2000);
+    EXPECT(loaded.worked_ms == 2150);
     EXPECT(loaded.last_user_turn_ms == -1);
+    EXPECT(loaded.last_user_turn_at == 0);
     session_loaded_free(&loaded);
 
     /* A file without timing records reports none rather than zero. */
@@ -846,6 +860,7 @@ static void test_user_turn_records_sum_worked_time(void)
     EXPECT(session_load_all(plain, &loaded) == 0);
     EXPECT(loaded.worked_ms == 0);
     EXPECT(loaded.last_user_turn_ms == -1);
+    EXPECT(loaded.last_user_turn_at == 0);
     session_loaded_free(&loaded);
     free(plain);
     free(path);

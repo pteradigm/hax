@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "agent_core.h"
 #include "catalog.h"
@@ -183,11 +184,13 @@ void agent_stats_collect(const struct agent_session *session, size_t from_item, 
 
 int agent_format_stats_segments(char segments[][AGENT_STATS_SEGMENT_LEN], long context_tokens,
                                 long context_limit, long elapsed_ms, double session_spend,
-                                int spend_estimated)
+                                int spend_estimated, time_t completed_at)
 {
     int count = 0;
     char value[AGENT_STATS_SEGMENT_LEN - 16];
 
+    if (format_timestamp(value, sizeof(value), completed_at))
+        snprintf(segments[count++], AGENT_STATS_SEGMENT_LEN, "%s", value);
     if (elapsed_ms >= 0) {
         format_duration(value, sizeof(value), elapsed_ms);
         snprintf(segments[count++], AGENT_STATS_SEGMENT_LEN, "%s", value);

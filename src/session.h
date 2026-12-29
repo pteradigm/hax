@@ -4,6 +4,7 @@
 
 #include <jansson.h>
 #include <stddef.h>
+#include <time.h>
 
 #include "item.h"
 
@@ -96,8 +97,9 @@ void session_log_close(struct session_log *log);
  * successful no-op. Returns -1 when the record could not be written. */
 int session_log_undo(struct session_log *log, size_t keep_user_turns, size_t new_item_count);
 
-/* Records the wall time of a completed user turn. A no-op before materialization. */
-void session_log_user_turn(struct session_log *log, long elapsed_ms);
+/* Records the duration and optional UTC completion time of a completed user turn. A no-op
+ * before materialization. */
+void session_log_user_turn(struct session_log *log, long elapsed_ms, time_t completed_at);
 
 /* True after the header has been written. */
 int session_log_materialized(const struct session_log *log);
@@ -134,8 +136,9 @@ struct session_loaded {
     size_t n_items;
     struct item *retired; /* items undo records removed, in file order */
     size_t n_retired;
-    long worked_ms;         /* sum of recorded user-turn durations */
-    long last_user_turn_ms; /* newest duration recorded since the last undo; -1 when none */
+    long worked_ms;           /* sum of recorded user-turn durations */
+    long last_user_turn_ms;   /* newest duration recorded since the last undo; -1 when none */
+    time_t last_user_turn_at; /* completion time of last_user_turn_ms; 0 when unrecorded */
     struct session_meta meta;
 };
 

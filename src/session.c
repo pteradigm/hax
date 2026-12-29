@@ -26,6 +26,7 @@
 #include "system/path.h"
 #include "system/rand.h"
 #include "text/display_safe.h"
+#include "text/fmt.h"
 #include "text/width.h"
 
 /* struct stat's sub-second mtime field is spelled differently across
@@ -821,13 +822,16 @@ int session_log_undo(struct session_log *log, size_t keep_user_turns, size_t new
     return 0;
 }
 
-void session_log_user_turn(struct session_log *log, long elapsed_ms)
+void session_log_user_turn(struct session_log *log, long elapsed_ms, time_t completed_at)
 {
     if (!log || !log->file || !log->header_written || elapsed_ms < 0)
         return;
     json_t *record = json_object();
     json_object_set_new(record, "type", json_string("user_turn"));
     json_object_set_new(record, "elapsed_ms", json_integer((json_int_t)elapsed_ms));
+    char timestamp[32];
+    if (format_utc_timestamp(timestamp, sizeof(timestamp), completed_at))
+        json_object_set_new(record, "timestamp", json_string(timestamp));
     if (write_json_line(log->file, record) == 0)
         fflush(log->file);
     json_decref(record);
@@ -1112,6 +1116,7 @@ static void apply_undo_record(struct session_loaded *loaded, size_t *retired_cap
         push_item(&loaded->retired, &loaded->n_retired, retired_capacity, loaded->items[i]);
     loaded->n_items = cut;
     loaded->last_user_turn_ms = -1;
+    loaded->last_user_turn_at = 0;
 }
 
 static void apply_user_turn_record(struct session_loaded *loaded, const json_t *object)
@@ -1121,6 +1126,13 @@ static void apply_user_turn_record(struct session_loaded *loaded, const json_t *
         return;
     loaded->last_user_turn_ms = (long)json_integer_value(value);
     loaded->worked_ms += loaded->last_user_turn_ms;
+    loaded->last_user_turn_at = 0;
+    json_t *timestamp = json_object_get(object, "timestamp");
+    if (json_is_string(timestamp)) {
+        time_t parsed = 0;
+        if (parse_utc_timestamp(json_string_value(timestamp), &parsed))
+            loaded->last_user_turn_at = parsed;
+    }
 }
 
 int session_load_all(const char *path, struct session_loaded *out)
