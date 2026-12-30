@@ -57,6 +57,7 @@ struct agent_state {
     char *pending_recall;  /* owned prompt to add to editor recall after a slash command */
     char *pending_preseed; /* owned text to seed into the next prompt */
     enum agent_resume_reason resume_reason;
+    int idle_task_wake;
 };
 
 /* Run the interactive REPL. A provider switch destroys the old provider and updates *provider_io.

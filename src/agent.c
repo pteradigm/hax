@@ -939,10 +939,13 @@ static void repl_loop_task_note(const char *text, void *user)
 
 static char *poll_idle_tasks_cb(void *user)
 {
-    (void)user;
+    struct agent_state *state = user;
     char *notice = task_poll_idle_notices();
-    if (notice)
+    if (notice) {
+        if (state->provider && state->session && state->session->model && *state->session->model)
+            state->idle_task_wake = 1;
         notify_status(NOTIFY_STATE_DONE);
+    }
     return notice;
 }
 
@@ -1133,8 +1136,10 @@ int agent_run(struct provider **provider_io, const struct hax_opts *options)
         cursor_hide();
         if (!line)
             break;
-        /* Empty input continues only resumable turns. */
-        if (!*line && state.resume_reason == AGENT_RESUME_NONE) {
+        /* Empty input continues only resumable turns or an idle finished-task wake. */
+        int idle_wake = state.idle_task_wake;
+        state.idle_task_wake = 0;
+        if (!*line && state.resume_reason == AGENT_RESUME_NONE && !idle_wake) {
             free(line);
             continue;
         }

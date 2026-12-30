@@ -1268,9 +1268,12 @@ static int read_key(struct input *in, unsigned char *key)
             return ready;
         char *notice = in->idle_hook(in->idle_user);
         if (notice) {
-            if (*notice)
+            int wake = *notice && in->len == 0;
+            if (*notice && !wake)
                 show_idle_notice(in, notice);
             free(notice);
+            if (wake)
+                return 2;
         }
     }
 }
@@ -1324,6 +1327,10 @@ char *input_readline(struct input *in, const char *prompt)
     while (!submit && !eof) {
         unsigned char c;
         int r = read_key(in, &c);
+        if (r == 2) {
+            submit = 1;
+            break;
+        }
         if (r <= 0) {
             eof = 1;
             break;

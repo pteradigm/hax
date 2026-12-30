@@ -138,4 +138,30 @@ def test_idle_prompt_announces_finished_background_task_preserving_draft() -> No
     term.wait_for("Collected.")
 
 
+def test_idle_prompt_auto_wakes_on_empty_draft() -> None:
+    term = harness.Terminal(
+        """
+        tool bash {"command":"sleep 0.4 && echo auto-woke","background":true}
+        end-turn
+        text Started in background.
+        end-turn
+        text Auto-resumed.
+        end-turn
+        """,
+        extra_env={"HAX_BASH_BACKGROUND_YIELD": "50ms"},
+    )
+    term.wait_for("❯")
+    term.type("launch")
+    term.send("Enter")
+    term.wait_for("Started in background.")
+    # Do not type anything: the idle prompt must auto-wake once the background task finishes.
+    term.wait_for("Auto-resumed.")
+    screen = term.screen()
+    harness.expect(
+        screen.count("[task t1 finished (exit 0)") == 1,
+        "completion notice renders exactly once on auto-wake",
+        screen,
+    )
+
+
 harness.main(globals())
