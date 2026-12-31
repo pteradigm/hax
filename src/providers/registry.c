@@ -91,7 +91,8 @@ static const struct provider_def DEFS[] = {
         /* App attribution (categories take effect only alongside the referer), and the
          * session key OpenRouter routes and groups generations by. */
         .extra_headers = "{\"X-Title\": \"pteradigm-agent\","
-                         " \"HTTP-Referer\": \"https://usehax.dev\","
+                         " \"X-OpenRouter-Title\": \"pteradigm-agent\","
+                         " \"HTTP-Referer\": \"https://github.com/pteradigm/pteradigm\","
                          " \"X-OpenRouter-Categories\": \"cli-agent\","
                          " \"x-session-id\": \"{session_id}\"}",
         .parse_model = openrouter_parse_model,
