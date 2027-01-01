@@ -133,7 +133,9 @@ def test_idle_prompt_announces_finished_background_task_preserving_draft() -> No
     term.type("draft text")
     term.wait_for("[task t1 finished (exit 0)")
     screen = term.screen()
-    harness.expect("❯ draft text" in screen, "idle task notice preserves the user's draft", screen)
+    harness.expect(
+        "❯ draft text" in screen, f"idle task notice preserves the user's draft: {screen!r}"
+    )
     term.send("Enter")
     term.wait_for("Collected.")
 
@@ -159,8 +161,7 @@ def test_idle_prompt_auto_wakes_on_empty_draft() -> None:
     screen = term.screen()
     harness.expect(
         screen.count("[task t1 finished (exit 0)") == 1,
-        "completion notice renders exactly once on auto-wake",
-        screen,
+        f"completion notice renders exactly once on auto-wake: {screen!r}",
     )
 
 
